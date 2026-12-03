@@ -316,10 +316,12 @@ export function runMachine8Simulation(
 export function formatStepDetail(step: StepResult, org: CacheOrg): string {
   const parts: string[] = [`slot ${step.targetSlot}`];
   if (step.evictedBlock !== null) {
-    parts.push(`evict ${step.evictedBlock}`);
-  }
-  if (org === "fa-mru") {
-    parts.push("MRU");
+    // MRU is named only when it actually chose the victim (FA, cache full)
+    parts.push(
+      org === "fa-mru"
+        ? `evict ${step.evictedBlock} (MRU)`
+        : `evict ${step.evictedBlock}`,
+    );
   }
   return `${step.outcome.padEnd(4)} (${parts.join(", ")})`;
 }
@@ -334,7 +336,7 @@ export function buildPlainTextLog(
 ): string {
   const { config, dm, faMru } = result;
   const lines: string[] = [
-    "Cache Memory Simulator - Direct Mapping vs. Full Associative + MRU",
+    "Cache Memory Simulator - Direct Mapped vs. Fully Associative + MRU",
     `Parameters: Block Size = ${config.blockSize} words | Cache Blocks (n) = ${config.cacheBlocks} | Main Memory = ${MAIN_MEMORY_BLOCKS} blocks | Read Policy = ${config.readPolicy}`,
     `Timing: Cache Access = ${config.cacheAccessTime} ns | Memory Access = ${config.memoryAccessTime} ns`,
     `Showing steps 1..${upToStep} of ${result.sequence.length}`,

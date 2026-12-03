@@ -14,13 +14,13 @@ interface TraceLogPanelProps {
   onFilterChange: (filter: TraceFilter) => void;
 }
 
-function renderEventInline(step: StepResult, includeMru: boolean) {
+function renderEventInline(step: StepResult, isFaMru: boolean) {
   const details: string[] = [`slot ${step.targetSlot}`];
   if (step.evictedBlock !== null) {
-    details.push(`evict ${step.evictedBlock}`);
-  }
-  if (includeMru) {
-    details.push('MRU');
+    // Name MRU only where it actually picked the victim
+    details.push(
+      isFaMru ? `evict ${step.evictedBlock} (MRU)` : `evict ${step.evictedBlock}`,
+    );
   }
   return (
     <>
@@ -43,6 +43,7 @@ export function TraceLogPanel({
   onFilterChange,
 }: TraceLogPanelProps) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const logBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Keep the latest trace line scrolled into view during step-by-step playback
@@ -60,7 +61,8 @@ export function TraceLogPanel({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Fallback if clipboard API is unavailable
+      setCopyFailed(true);
+      window.setTimeout(() => setCopyFailed(false), 2400);
     }
   };
 
@@ -78,40 +80,31 @@ export function TraceLogPanel({
   const count = Math.min(visibleSteps, result.sequence.length);
 
   return (
-    <section className="card trace-panel" aria-label="Cache memory trace log">
+    <section className="panel trace-panel" aria-label="Cache memory trace log">
       <div className="trace-header">
         <div className="trace-header-left">
-          <h2 className="trace-title">Trace Log</h2>
-          <div className="trace-tabs" role="tablist" aria-label="Trace filter">
+          <h2 className="trace-title">Trace log</h2>
+          <div className="toggle-group toggle-group--light" role="group" aria-label="Trace filter">
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'all'}
-              className={`trace-tab ${
-                filter === 'all' ? 'trace-tab--active' : ''
-              }`}
+              aria-pressed={filter === 'all'}
+              className="toggle-group__btn"
               onClick={() => onFilterChange('all')}
             >
               All
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'dm'}
-              className={`trace-tab ${
-                filter === 'dm' ? 'trace-tab--active' : ''
-              }`}
+              aria-pressed={filter === 'dm'}
+              className="toggle-group__btn"
               onClick={() => onFilterChange('dm')}
             >
               DM
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'fa-mru'}
-              className={`trace-tab ${
-                filter === 'fa-mru' ? 'trace-tab--active' : ''
-              }`}
+              aria-pressed={filter === 'fa-mru'}
+              className="toggle-group__btn"
               onClick={() => onFilterChange('fa-mru')}
             >
               FA + MRU
@@ -126,7 +119,7 @@ export function TraceLogPanel({
             onClick={handleCopy}
             disabled={count === 0}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? 'Copied' : copyFailed ? 'Copy blocked, use Export' : 'Copy'}
           </button>
           <button
             type="button"
@@ -142,7 +135,7 @@ export function TraceLogPanel({
       <div className="trace-log-box" ref={logBoxRef}>
         {count === 0 ? (
           <div className="trace-empty">
-            Press Play, Next, or Run to step through the cache trace.
+            Nothing logged yet. Press Next (→) to run the first access.
           </div>
         ) : (
           Array.from({ length: count }, (_, idx) => {
@@ -160,7 +153,7 @@ export function TraceLogPanel({
                 <span className="trace-step-num">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
-                <span className="trace-block">
+                <span className="trace-block num">
                   Block {result.sequence[idx]}
                 </span>
                 {(filter === 'all' || filter === 'dm') && (

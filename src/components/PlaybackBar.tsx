@@ -1,13 +1,12 @@
+import { Icon } from './Icon';
+
 interface PlaybackBarProps {
   currentStep: number;
   totalSteps: number;
-  accessedBlock: number | null;
   isPlaying: boolean;
   speed: number;
-  onPrev: () => void;
+  onSeek: (step: number) => void;
   onTogglePlay: () => void;
-  onNext: () => void;
-  onJumpEnd: () => void;
   onSpeedChange: (speed: number) => void;
 }
 
@@ -16,80 +15,104 @@ const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4];
 export function PlaybackBar({
   currentStep,
   totalSteps,
-  accessedBlock,
   isPlaying,
   speed,
-  onPrev,
+  onSeek,
   onTogglePlay,
-  onNext,
-  onJumpEnd,
   onSpeedChange,
 }: PlaybackBarProps) {
-  const pct = totalSteps > 0 ? Math.round((currentStep / totalSteps) * 100) : 0;
+  const atStart = currentStep <= 0;
+  const atEnd = currentStep >= totalSteps;
 
   return (
-    <div className="card playback-bar" aria-label="Playback controls">
-      <div className="playback-buttons">
+    <div className="transport" role="group" aria-label="Step controls">
+      <div className="transport__buttons">
+        <button
+          type="button"
+          className="btn btn--icon"
+          onClick={() => onSeek(0)}
+          disabled={atStart}
+          aria-label="Back to empty cache (Home)"
+          title="Back to empty cache (Home)"
+        >
+          <Icon name="first" />
+        </button>
         <button
           type="button"
           className="btn"
-          onClick={onPrev}
-          disabled={currentStep <= 0}
+          onClick={() => onSeek(currentStep - 1)}
+          disabled={atStart}
+          title="Previous access (←)"
         >
+          <Icon name="prev" />
           Prev
         </button>
         <button
           type="button"
           className="btn btn--primary"
+          onClick={() => onSeek(currentStep + 1)}
+          disabled={atEnd}
+          title="Next access (→)"
+        >
+          Next
+          <Icon name="next" />
+        </button>
+        <button
+          type="button"
+          className="btn"
           onClick={onTogglePlay}
           disabled={totalSteps === 0}
+          title="Play or pause (Space)"
         >
+          <Icon name={isPlaying ? 'pause' : 'play'} />
           {isPlaying ? 'Pause' : 'Play'}
         </button>
         <button
           type="button"
-          className="btn"
-          onClick={onNext}
-          disabled={currentStep >= totalSteps}
+          className="btn btn--icon"
+          onClick={() => onSeek(totalSteps)}
+          disabled={atEnd}
+          aria-label="Jump to last access (End)"
+          title="Jump to last access (End)"
         >
-          Next
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={onJumpEnd}
-          disabled={currentStep >= totalSteps}
-        >
-          End
+          <Icon name="last" />
         </button>
       </div>
 
-      <div className="playback-progress">
-        <div className="playback-meta">
-          <span>
-            {currentStep === 0
-              ? `Step 0 / ${totalSteps} — Initial Empty Cache`
-              : `Step ${currentStep} / ${totalSteps} — Accessing Block ${accessedBlock}`}
-          </span>
-          <span className="playback-pct">{pct}%</span>
-        </div>
-        <div className="progress-track" aria-hidden="true">
-          <div className="progress-fill" style={{ width: `${pct}%` }} />
-        </div>
-      </div>
+      <input
+        type="range"
+        className="transport__scrubber"
+        min={0}
+        max={totalSteps}
+        step={1}
+        value={currentStep}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        aria-label="Step"
+        aria-valuetext={`Step ${currentStep} of ${totalSteps}`}
+        disabled={totalSteps === 0}
+        style={{
+          ['--fill' as string]: `${totalSteps > 0 ? (currentStep / totalSteps) * 100 : 0}%`,
+        }}
+      />
 
-      <select
-        className="speed-select"
-        aria-label="Playback speed"
-        value={speed}
-        onChange={(e) => onSpeedChange(Number(e.target.value))}
-      >
-        {SPEED_OPTIONS.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}x
-          </option>
-        ))}
-      </select>
+      <span className="transport__count num">
+        {currentStep} / {totalSteps}
+      </span>
+
+      <label className="transport__speed">
+        <span className="visually-hidden">Playback speed</span>
+        <select
+          className="select-input select-input--compact"
+          value={speed}
+          onChange={(e) => onSpeedChange(Number(e.target.value))}
+        >
+          {SPEED_OPTIONS.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}×
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

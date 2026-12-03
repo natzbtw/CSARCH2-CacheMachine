@@ -19,9 +19,29 @@ interface ConfigSidebarProps {
   customError: string | null;
   onRegenerateRandom: () => void;
   currentStep: number; // 0..sequence.length
-  onRun: () => void;
-  onReset: () => void;
 }
+
+const TEST_CASE_NOTES: Record<
+  TestCaseType,
+  (n: number) => { about: string; predict?: string }
+> = {
+  sequential: (n) => ({
+    about: `Blocks 0 to ${2 * n - 1}, twice. In DM, block b and b + ${n} share a slot.`,
+    predict: 'DM misses every access. Watch which blocks FA keeps.',
+  }),
+  'mid-repeat': (n) => ({
+    about: `Blocks 0 to ${n - 1}, then 0 to ${2 * n - 1} twice, then the same in reverse.`,
+    predict:
+      'FA keeps the repeated low blocks that DM keeps swapping out.',
+  }),
+  random: () => ({
+    about: '64 blocks drawn from 0 to 1023. Regenerate draws a new sequence.',
+    predict: 'Repeats are rare, so both hit rates stay low.',
+  }),
+  custom: () => ({
+    about: 'Type block numbers from 0 to 1023, separated by commas or spaces.',
+  }),
+};
 
 export function ConfigSidebar({
   config,
@@ -34,9 +54,9 @@ export function ConfigSidebar({
   customError,
   onRegenerateRandom,
   currentStep,
-  onRun,
-  onReset,
 }: ConfigSidebarProps) {
+  const note = TEST_CASE_NOTES[testCase](config.cacheBlocks);
+
   const handleReadPolicy = (readPolicy: ReadPolicy) => {
     onConfigChange({ ...config, readPolicy });
   };
@@ -48,7 +68,7 @@ export function ConfigSidebar({
 
         <div className="field">
           <label className="field-label" htmlFor="block-size">
-            Block Size
+            Block size
           </label>
           <select
             id="block-size"
@@ -71,7 +91,7 @@ export function ConfigSidebar({
 
         <div className="field">
           <label className="field-label" htmlFor="cache-blocks">
-            Cache Blocks (n)
+            Cache blocks (n)
           </label>
           <select
             id="cache-blocks"
@@ -93,33 +113,27 @@ export function ConfigSidebar({
         </div>
 
         <div className="field">
-          <span className="field-label">Main Memory</span>
-          <span className="field-static">
-            {MAIN_MEMORY_BLOCKS} blocks (fixed)
+          <span className="field-label">Main memory</span>
+          <span className="field-static num">
+            {MAIN_MEMORY_BLOCKS} blocks · fixed
           </span>
         </div>
 
         <div className="field">
-          <span className="field-label">Read Policy</span>
-          <div className="segmented segmented--full">
+          <span className="field-label">Read policy</span>
+          <div className="toggle-group toggle-group--full" role="group" aria-label="Read policy">
             <button
               type="button"
-              className={`segmented__btn ${
-                config.readPolicy === 'non-load-through'
-                  ? 'segmented__btn--active'
-                  : ''
-              }`}
+              className="toggle-group__btn"
+              aria-pressed={config.readPolicy === 'non-load-through'}
               onClick={() => handleReadPolicy('non-load-through')}
             >
               Non-load-through
             </button>
             <button
               type="button"
-              className={`segmented__btn ${
-                config.readPolicy === 'load-through'
-                  ? 'segmented__btn--active'
-                  : ''
-              }`}
+              className="toggle-group__btn"
+              aria-pressed={config.readPolicy === 'load-through'}
               onClick={() => handleReadPolicy('load-through')}
             >
               Load-through
@@ -127,9 +141,9 @@ export function ConfigSidebar({
           </div>
         </div>
 
-        <details className="timing-details">
+        <details className="timing-details" open>
           <summary className="timing-summary">
-            <span>Access Timing</span>
+            <span>Access timing</span>
             <span>
               {config.cacheAccessTime} ns / {config.memoryAccessTime} ns
             </span>
@@ -172,55 +186,68 @@ export function ConfigSidebar({
           </div>
           <p className="timing-note">
             Hit = T<sub>c</sub>. Miss ={' '}
-            {config.readPolicy === 'load-through'
-              ? 'T_c + T_m (Load-through)'
-              : 'T_c + B × T_m + T_c (Non-load-through)'}
-            .
+            {config.readPolicy === 'load-through' ? (
+              <>
+                T<sub>c</sub> + T<sub>m</sub>: the requested word is forwarded
+                straight from memory.
+              </>
+            ) : (
+              <>
+                T<sub>c</sub> + B × T<sub>m</sub> + T<sub>c</sub>: the whole
+                block of B = {config.blockSize} words loads before the read.
+              </>
+            )}
           </p>
         </details>
       </section>
 
       <section className="sidebar-section">
-        <h2 className="section-heading">Test Case</h2>
+        <h2 className="section-heading">Test case</h2>
 
-        <div className="testcase-grid">
+        <div className="testcase-grid" role="group" aria-label="Test case">
           <button
             type="button"
-            className={`testcase-btn ${
-              testCase === 'sequential' ? 'testcase-btn--active' : ''
-            }`}
+            className="testcase-btn"
+            aria-pressed={testCase === 'sequential'}
             onClick={() => onTestCaseChange('sequential')}
           >
             Sequential
           </button>
           <button
             type="button"
-            className={`testcase-btn ${
-              testCase === 'mid-repeat' ? 'testcase-btn--active' : ''
-            }`}
+            className="testcase-btn"
+            aria-pressed={testCase === 'mid-repeat'}
             onClick={() => onTestCaseChange('mid-repeat')}
           >
             Mid-Repeat
           </button>
           <button
             type="button"
-            className={`testcase-btn ${
-              testCase === 'random' ? 'testcase-btn--active' : ''
-            }`}
+            className="testcase-btn"
+            aria-pressed={testCase === 'random'}
             onClick={() => onTestCaseChange('random')}
           >
             Random (64)
           </button>
           <button
             type="button"
-            className={`testcase-btn ${
-              testCase === 'custom' ? 'testcase-btn--active' : ''
-            }`}
+            className="testcase-btn"
+            aria-pressed={testCase === 'custom'}
             onClick={() => onTestCaseChange('custom')}
           >
             Custom
           </button>
         </div>
+
+        <p className="testcase-note">
+          {note.about}
+          {note.predict && (
+            <>
+              {' '}
+              <strong>Predict:</strong> {note.predict}
+            </>
+          )}
+        </p>
 
         <div className="sequence-header">
           <span>
@@ -257,7 +284,7 @@ export function ConfigSidebar({
               const isCurrent = currentStep === idx + 1;
               const isPast = currentStep > idx + 1;
               return (
-                <span key={`${idx}-${block}`}>
+                <span key={`${idx}-${block}`} className="seq-item">
                   <span
                     className={`seq-token ${
                       isCurrent
@@ -269,27 +296,13 @@ export function ConfigSidebar({
                   >
                     {block}
                   </span>
-                  {idx < sequence.length - 1 ? ', ' : ''}
+                  {idx < sequence.length - 1 ? ',' : ''}
                 </span>
               );
             })}
           </div>
         )}
       </section>
-
-      <div className="sidebar-actions">
-        <button
-          type="button"
-          className="btn btn--primary"
-          onClick={onRun}
-          disabled={testCase === 'custom' && customError !== null}
-        >
-          Run
-        </button>
-        <button type="button" className="btn" onClick={onReset}>
-          Reset
-        </button>
-      </div>
     </aside>
   );
 }

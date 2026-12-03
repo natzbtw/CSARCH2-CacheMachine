@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import {
   runMachine8Simulation,
@@ -20,6 +20,7 @@ import { ConfigSidebar } from './components/ConfigSidebar';
 import { PlaybackBar } from './components/PlaybackBar';
 import { CachePanel } from './components/CachePanel';
 import { TraceLogPanel, type TraceFilter } from './components/TraceLogPanel';
+import { SolutionStrip } from './components/SolutionStrip';
 
 const DEFAULT_CONFIG: SimulationConfig = {
   blockSize: 16,
@@ -43,7 +44,13 @@ export default function App() {
     '0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3'
   );
 
-  const [currentStep, setCurrentStep] = useState<number>(0);
+  // A #step=N link opens the default run at step N (handy for demos)
+  const [currentStep, setCurrentStep] = useState<number>(() => {
+    const step = Number(
+      new URLSearchParams(window.location.hash.slice(1)).get('step'),
+    );
+    return Number.isInteger(step) && step > 0 ? step : 0;
+  });
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
   const [traceFilter, setTraceFilter] = useState<TraceFilter>('all');
@@ -135,20 +142,9 @@ export default function App() {
     else setTraceFilter('all');
   };
 
-  const handleRun = () => {
-    if (totalSteps === 0) return;
-    if (displayMode === 'final-snapshot') {
-      setCurrentStep(totalSteps);
-      return;
-    }
-    // Start animated trace from the beginning (or step 1 immediately)
-    setCurrentStep(1);
-    setIsPlaying(totalSteps > 1);
-  };
-
-  const handleReset = () => {
+  const handleSeek = (step: number) => {
     setIsPlaying(false);
-    setCurrentStep(0);
+    setCurrentStep(Math.max(0, Math.min(totalSteps, step)));
   };
 
   const handleTogglePlay = () => {
@@ -163,10 +159,42 @@ export default function App() {
     }
   };
 
-  const accessedBlock =
-    effectiveStep > 0 && effectiveStep <= totalSteps
-      ? sequence[effectiveStep - 1]
-      : null;
+  const handleSeekRef = useRef(handleSeek);
+  const togglePlayRef = useRef(handleTogglePlay);
+  useEffect(() => {
+    handleSeekRef.current = handleSeek;
+    togglePlayRef.current = handleTogglePlay;
+  });
+
+  // Keyboard stepping: ←/→ step, Space play/pause, Home/End jump
+  useEffect(() => {
+    if (displayMode !== 'step-by-step') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.closest('input, textarea, select') || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const keys: Record<string, () => void> = {
+        ArrowRight: () => handleSeekRef.current(effectiveStep + 1),
+        ArrowLeft: () => handleSeekRef.current(effectiveStep - 1),
+        Home: () => handleSeekRef.current(0),
+        End: () => handleSeekRef.current(totalSteps),
+        ' ': () => togglePlayRef.current(),
+      };
+      const action = keys[e.key];
+      if (!action) return;
+      if (e.key === ' ' && target?.closest('button')) return;
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [displayMode, effectiveStep, totalSteps]);
+
 
   return (
     <div className="app-shell">
@@ -193,8 +221,6 @@ export default function App() {
           customError={testCase === 'custom' ? parsedCustom.error : null}
           onRegenerateRandom={handleRegenerateRandom}
           currentStep={effectiveStep}
-          onRun={handleRun}
-          onReset={handleReset}
         />
 
         <main className="main-content">
@@ -202,39 +228,34 @@ export default function App() {
             <PlaybackBar
               currentStep={effectiveStep}
               totalSteps={totalSteps}
-              accessedBlock={accessedBlock}
               isPlaying={activePlaying}
               speed={speed}
-              onPrev={() => {
-                setIsPlaying(false);
-                setCurrentStep((s) => Math.max(0, s - 1));
-              }}
+              onSeek={handleSeek}
               onTogglePlay={handleTogglePlay}
-              onNext={() => {
-                setIsPlaying(false);
-                setCurrentStep((s) => Math.min(totalSteps, s + 1));
-              }}
-              onJumpEnd={() => {
-                setIsPlaying(false);
-                setCurrentStep(totalSteps);
-              }}
               onSpeedChange={setSpeed}
             />
           ) : (
-            <div className="card snapshot-banner">
+            <div className="transport transport--snapshot">
               <span>
-                Final Snapshot — Completed all <strong>{totalSteps}</strong>{' '}
-                memory block accesses.
+                Showing the cache after all{' '}
+                <strong className="num">{totalSteps}</strong> accesses.
               </span>
               <button
                 type="button"
-                className="btn btn--sm"
+                className="btn"
                 onClick={() => handleDisplayModeChange('step-by-step')}
               >
-                Switch to Step-by-Step
+                Step through instead
               </button>
             </div>
           )}
+
+          <SolutionStrip
+            simulation={simulation}
+            currentStep={effectiveStep}
+            orgView={orgView}
+            displayMode={displayMode}
+          />
 
           <div
             className={`panels-grid ${

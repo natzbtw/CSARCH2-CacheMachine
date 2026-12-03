@@ -1,11 +1,41 @@
-export type OrgViewMode = "side-by-side" | "dm" | "fa-mru";
-export type DisplayMode = "step-by-step" | "final-snapshot";
+export type OrgViewMode = 'side-by-side' | 'dm' | 'fa-mru';
+export type DisplayMode = 'step-by-step' | 'final-snapshot';
 
 interface HeaderBarProps {
   orgView: OrgViewMode;
   onOrgViewChange: (mode: OrgViewMode) => void;
   displayMode: DisplayMode;
   onDisplayModeChange: (mode: DisplayMode) => void;
+}
+
+interface ToggleGroupProps<T extends string> {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}
+
+function ToggleGroup<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: ToggleGroupProps<T>) {
+  return (
+    <div className="toggle-group" role="group" aria-label={label}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          aria-pressed={value === opt.value}
+          className="toggle-group__btn"
+          onClick={() => onChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function HeaderBar({
@@ -17,84 +47,32 @@ export function HeaderBar({
   return (
     <header className="header-bar">
       <div className="header-brand">
-        <h1 className="header-title">Cache Memory Simulator</h1>
+        <h1 className="header-title">Machine 8 Cache Simulator</h1>
         <p className="header-subtitle">
-          Direct Mapping vs. Full Associative with Most Recently Used
-          replacement policy
+          Direct Mapped vs. Fully Associative with MRU replacement
         </p>
       </div>
 
       <div className="header-controls">
-        <div
-          className="segmented"
-          role="tablist"
-          aria-label="Cache organization view"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={orgView === "side-by-side"}
-            className={`segmented__btn ${
-              orgView === "side-by-side" ? "segmented__btn--active" : ""
-            }`}
-            onClick={() => onOrgViewChange("side-by-side")}
-          >
-            Side-by-Side
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={orgView === "dm"}
-            className={`segmented__btn ${
-              orgView === "dm" ? "segmented__btn--active" : ""
-            }`}
-            onClick={() => onOrgViewChange("dm")}
-          >
-            Direct Mapped
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={orgView === "fa-mru"}
-            className={`segmented__btn ${
-              orgView === "fa-mru" ? "segmented__btn--active" : ""
-            }`}
-            onClick={() => onOrgViewChange("fa-mru")}
-          >
-            FA + MRU
-          </button>
-        </div>
-
-        <div className="header-divider" aria-hidden="true" />
-
-        <div
-          className="segmented"
-          role="tablist"
-          aria-label="Simulation display mode"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={displayMode === "step-by-step"}
-            className={`segmented__btn ${
-              displayMode === "step-by-step" ? "segmented__btn--active" : ""
-            }`}
-            onClick={() => onDisplayModeChange("step-by-step")}
-          >
-            Step-by-Step
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={displayMode === "final-snapshot"}
-            className={`segmented__btn ${
-              displayMode === "final-snapshot" ? "segmented__btn--active" : ""
-            }`}
-            onClick={() => onDisplayModeChange("final-snapshot")}
-          >
-            Final Snapshot
-          </button>
-        </div>
+        <ToggleGroup
+          label="Cache organization view"
+          value={orgView}
+          onChange={onOrgViewChange}
+          options={[
+            { value: 'side-by-side', label: 'Side by side' },
+            { value: 'dm', label: 'Direct Mapped' },
+            { value: 'fa-mru', label: 'FA + MRU' },
+          ]}
+        />
+        <ToggleGroup
+          label="Display mode"
+          value={displayMode}
+          onChange={onDisplayModeChange}
+          options={[
+            { value: 'step-by-step', label: 'Step by step' },
+            { value: 'final-snapshot', label: 'Final snapshot' },
+          ]}
+        />
       </div>
     </header>
   );

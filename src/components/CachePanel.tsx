@@ -4,6 +4,7 @@ import {
   type CacheOrg,
   type SingleSimulationTrace,
 } from '../simulation/cacheEngine';
+import { amatDerivation, dmTagOf, formatNs } from '../simulation/explain';
 
 interface CachePanelProps {
   title: string;
@@ -12,147 +13,204 @@ interface CachePanelProps {
   currentStep: number; // 0..steps.length
 }
 
+const RULE: Record<CacheOrg, string> = {
+  dm: 'Each block has one slot: block mod n',
+  'fa-mru': 'Any block, any slot · when full, evict the most recently used',
+};
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) {
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
   const theadRef = useRef<HTMLTableSectionElement | null>(null);
   const rowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map());
 
-  const activeStepResult =
+  const active =
     currentStep > 0 && currentStep <= trace.steps.length
       ? trace.steps[currentStep - 1]
       : null;
+  const targetSlot = active ? active.targetSlot : null;
+  const n = trace.config.cacheBlocks;
 
-  const targetSlot = activeStepResult ? activeStepResult.targetSlot : null;
-
-  // Keep the hit/missed row centered inside the scrollable table container
+  // Keep the active row in view inside the scrollable table
   useEffect(() => {
     const container = tableWrapRef.current;
-    if (!container) return;
+    if (!container || container.scrollHeight <= container.clientHeight) return;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
 
     if (targetSlot === null) {
-      container.scrollTo({ top: 0, behavior: 'smooth' });
+      container.scrollTo({ top: 0, behavior });
       return;
     }
-
     const row = rowRefs.current.get(targetSlot);
     if (!row) return;
-
     const headerHeight = theadRef.current ? theadRef.current.offsetHeight : 0;
     const visibleHeight = container.clientHeight - headerHeight;
-    const targetTop = Math.max(
+    const top = Math.max(
       0,
-      row.offsetTop - headerHeight - (visibleHeight - row.offsetHeight) / 2
+      row.offsetTop - headerHeight - (visibleHeight - row.offsetHeight) / 2,
     );
-
-    container.scrollTo({ top: targetTop, behavior: 'smooth' });
+    container.scrollTo({ top, behavior });
   }, [targetSlot, currentStep]);
 
-  const slots = activeStepResult ? activeStepResult.slots : trace.initialSlots;
-  const stats = activeStepResult ? activeStepResult.stats : createEmptyStats();
+  const slots = active ? active.slots : trace.initialSlots;
+  const stats = active ? active.stats : createEmptyStats();
+  const isFull = slots.every((s) => s.valid);
+  const nextFillSlot = isFull ? -1 : slots.findIndex((s) => !s.valid);
 
   return (
-    <section className="card cache-panel" aria-label={title}>
-      <div className="cache-panel__header">
-        <h2 className="cache-panel__title">{title}</h2>
-        <span className="cache-panel__subtitle">
-          {org === 'dm' ? 'Slot = Block mod n' : 'Evict Most Recently Used'}
-        </span>
+    <section className="panel cache-panel" aria-labelledby={`${org}-title`}>
+      <header className="cache-panel__header">
+        <h2 className="cache-panel__title" id={`${org}-title`}>
+          {title}
+        </h2>
+        <p className="cache-panel__rule">{RULE[org]}</p>
+      </header>
+
+      <div className="kpis">
+        <div className="kpi">
+          <span className="kpi__label">Hit rate</span>
+          <span className="kpi__value num">{stats.hitRate.toFixed(1)}%</span>
+          <span className="kpi__sub num">
+            {stats.hits} of {stats.totalAccesses} hit
+          </span>
+        </div>
+        <div className="kpi">
+          <span className="kpi__label">AMAT</span>
+          <span className="kpi__value num">{stats.amat.toFixed(2)} ns</span>
+          <span className="kpi__sub num">{amatDerivation(stats)}</span>
+        </div>
       </div>
 
+      <dl className="counts num">
+        <div>
+          <dt>Misses</dt>
+          <dd>{stats.misses}</dd>
+        </div>
+        <div>
+          <dt>Miss rate</dt>
+          <dd>{stats.missRate.toFixed(1)}%</dd>
+        </div>
+        <div>
+          <dt>Total time</dt>
+          <dd>{formatNs(stats.totalAccessTime)}</dd>
+        </div>
+      </dl>
+
       <div className="cache-table-wrap" ref={tableWrapRef}>
-        <table className="cache-table">
+        <table className="cache-table num">
+          <caption className="visually-hidden">
+            {title} cache slots after step {currentStep}
+          </caption>
           <thead ref={theadRef}>
             <tr>
-              <th>Slot</th>
-              <th>Valid</th>
-              <th>Block</th>
-              <th>Event</th>
+              <th scope="col">Slot</th>
+              <th scope="col">Valid</th>
+              {org === 'dm' ? (
+                <>
+                  <th scope="col">Tag</th>
+                  <th scope="col">Block</th>
+                </>
+              ) : (
+                <>
+                  <th scope="col">Tag (= block)</th>
+                  <th scope="col">Last used (step)</th>
+                </>
+              )}
+              <th scope="col">This step</th>
             </tr>
           </thead>
           <tbody>
             {slots.map((slot) => {
-              const isTarget =
-                activeStepResult !== null &&
-                activeStepResult.targetSlot === slot.slot;
-              const rowClass = isTarget
-                ? activeStepResult.outcome === 'HIT'
-                  ? 'cache-row--hit'
-                  : 'cache-row--miss'
+              const isTarget = active !== null && active.targetSlot === slot.slot;
+              const outcomeClass = isTarget
+                ? active.outcome === 'HIT'
+                  ? 'row--hit'
+                  : 'row--miss'
                 : '';
+              const tag =
+                slot.block === null
+                  ? '—'
+                  : org === 'dm'
+                    ? dmTagOf(slot.block, n)
+                    : slot.block;
 
               return (
                 <tr
                   key={slot.slot}
                   ref={(el) => {
-                    if (el) {
-                      rowRefs.current.set(slot.slot, el);
-                    } else {
-                      rowRefs.current.delete(slot.slot);
-                    }
+                    if (el) rowRefs.current.set(slot.slot, el);
+                    else rowRefs.current.delete(slot.slot);
                   }}
-                  className={rowClass}
+                  className={outcomeClass}
+                  aria-current={isTarget ? 'step' : undefined}
                 >
-                  <td>{slot.slot}</td>
-                  <td>{slot.valid ? '1' : '0'}</td>
-                  <td>{slot.block !== null ? slot.block : '—'}</td>
                   <td>
-                    <span className="event-cell">
-                      {isTarget ? (
-                        activeStepResult.outcome === 'HIT' ? (
-                          <span className="event-text--hit">HIT</span>
-                        ) : (
-                          <span className="event-text--miss">
-                            {activeStepResult.evictedBlock !== null
-                              ? `MISS (evict ${activeStepResult.evictedBlock})`
-                              : 'MISS (load)'}
-                          </span>
-                        )
-                      ) : (
-                        <span className="event-text--idle">—</span>
-                      )}
-                      {org === 'fa-mru' && slot.isMru && (
-                        <span className="mru-badge">MRU</span>
-                      )}
+                    <span
+                      className={
+                        isTarget && org === 'dm' ? 'seg seg--index' : undefined
+                      }
+                    >
+                      {slot.slot}
                     </span>
+                  </td>
+                  <td>
+                    <span
+                      className={`valid ${slot.valid ? 'valid--on' : ''}`}
+                      aria-label={slot.valid ? 'valid' : 'empty'}
+                    >
+                      {slot.valid ? '1' : '0'}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={isTarget ? 'seg seg--tag' : undefined}>
+                      {tag}
+                    </span>
+                  </td>
+                  <td>
+                    {org === 'dm' ? (
+                      (slot.block ?? '—')
+                    ) : (
+                      <span className="event-cell">
+                        {slot.lastUsedStep > 0 ? slot.lastUsedStep : '—'}
+                        {isFull && slot.isMru && (
+                        <span
+                          className="tag-chip tag-chip--victim"
+                          title="Most recently used, so MRU evicts this slot on the next miss"
+                        >
+                          next victim
+                        </span>
+                      )}
+                      {slot.slot === nextFillSlot && (
+                        <span
+                          className="tag-chip"
+                          title="The next miss fills this empty slot"
+                        >
+                          next fill
+                        </span>
+                      )}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {isTarget &&
+                      (active.outcome === 'HIT' ? (
+                        <span className="event event--hit">HIT</span>
+                      ) : (
+                        <span className="event event--miss">
+                          {active.evictedBlock !== null
+                            ? `MISS · evicted ${active.evictedBlock}`
+                            : 'MISS · loaded'}
+                        </span>
+                      ))}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-      </div>
-
-      <div className="stats-grid" aria-label={`${title} statistics`}>
-        <div className="stat-item">
-          <span className="stat-label">Accesses</span>
-          <span className="stat-value">{stats.totalAccesses}</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">Hits</span>
-          <span className="stat-value">{stats.hits}</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">Misses</span>
-          <span className="stat-value">{stats.misses}</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">Hit Rate</span>
-          <span className="stat-value">{stats.hitRate.toFixed(1)}%</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">Miss Rate</span>
-          <span className="stat-value">{stats.missRate.toFixed(1)}%</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">AMAT</span>
-          <span className="stat-value">{stats.amat.toFixed(1)} ns</span>
-        </div>
-        <div className="stat-item">
-          <span className="stat-label">Total Time</span>
-          <span className="stat-value">
-            {stats.totalAccessTime.toFixed(0)} ns
-          </span>
-        </div>
       </div>
     </section>
   );
