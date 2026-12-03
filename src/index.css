@@ -19,13 +19,11 @@
   --blue-tint: #e2e8f3;
   --blue-ring: rgba(46, 70, 117, 0.35);
 
-  /* Address fields */
-  --tag-bg: #e2e8f3;
-  --tag-ink: #2e4675;
-  --index-bg: #f5e8d2;
-  --index-ink: #85561a;
-  --word-bg: #ebe8df;
-  --word-ink: #5d5b52;
+  /* Highlights: the accessed block (blue) and its slot (amber) */
+  --block-bg: #e2e8f3;
+  --block-ink: #2e4675;
+  --slot-bg: #f5e8d2;
+  --slot-ink: #85561a;
 
   /* Outcomes: red pen for miss, green for hit */
   --red: #b0323f;

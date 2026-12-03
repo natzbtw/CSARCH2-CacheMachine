@@ -461,78 +461,6 @@
   color: var(--ink-2);
 }
 
-.bitbar {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bitbar__caption {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-
-.bitbar__caption strong {
-  color: var(--ink);
-}
-
-.bitbar__grid {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), 30px);
-  column-gap: 2px;
-  row-gap: 4px;
-}
-
-.bit {
-  height: 38px;
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-  font-weight: 600;
-  border-radius: 3px;
-  transition: background-color 160ms ease-out;
-}
-
-.bit--tag {
-  background: var(--tag-bg);
-  color: var(--tag-ink);
-}
-
-.bit--index {
-  background: var(--index-bg);
-  color: var(--index-ink);
-}
-
-.bit--word {
-  background: var(--word-bg);
-  color: var(--word-ink);
-  font-weight: 400;
-}
-
-.bracket {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  padding-top: 3px;
-  border-top: 2px solid currentColor;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bracket--tag {
-  color: var(--tag-ink);
-}
-
-.bracket--index {
-  color: var(--index-ink);
-}
-
-.bracket--word {
-  color: var(--word-ink);
-}
-
 .solution__lines {
   display: flex;
   flex-direction: column;
@@ -580,15 +508,15 @@
   padding: 0 3px;
 }
 
-.seg--tag {
-  background: var(--tag-bg);
-  color: var(--tag-ink);
+.seg--block {
+  background: var(--block-bg);
+  color: var(--block-ink);
   font-weight: 650;
 }
 
-.seg--index {
-  background: var(--index-bg);
-  color: var(--index-ink);
+.seg--slot {
+  background: var(--slot-bg);
+  color: var(--slot-ink);
   font-weight: 650;
 }
 

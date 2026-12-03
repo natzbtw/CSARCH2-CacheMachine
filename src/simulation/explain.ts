@@ -1,19 +1,18 @@
 /**
  * Turns precomputed simulation steps into worked-solution lines:
- * the address split (tag | index | word) and the one-line reason
- * each organization hit or missed. Pure functions over engine data.
+ * where each block maps and the one-line reason each organization
+ * hit or missed. Pure functions over engine data.
  */
-import {
-  MAIN_MEMORY_BLOCKS,
-  type CacheSlotState,
-  type CacheStats,
-  type SimulationConfig,
-  type StepResult,
+import type {
+  CacheSlotState,
+  CacheStats,
+  SimulationConfig,
+  StepResult,
 } from './cacheEngine';
 
 export type SegKind =
-  | 'tag'
-  | 'index'
+  | 'block'
+  | 'slot'
   | 'hit'
   | 'miss'
   | 'circle'
@@ -23,41 +22,6 @@ export type SegKind =
 export interface Seg {
   text: string;
   kind?: SegKind;
-}
-
-export const BLOCK_ADDRESS_BITS = Math.log2(MAIN_MEMORY_BLOCKS);
-
-export function log2(value: number): number {
-  return Math.round(Math.log2(value));
-}
-
-export interface AddressFields {
-  bits: string; // block address in binary, BLOCK_ADDRESS_BITS long
-  indexBits: number; // DM index width = log2(n)
-  tagBits: number; // DM tag width = 10 - log2(n)
-  wordBits: number; // log2(block size)
-  dmTag: number;
-  dmIndex: number;
-}
-
-export function addressFields(
-  block: number,
-  config: SimulationConfig,
-): AddressFields {
-  const indexBits = log2(config.cacheBlocks);
-  return {
-    bits: block.toString(2).padStart(BLOCK_ADDRESS_BITS, '0'),
-    indexBits,
-    tagBits: BLOCK_ADDRESS_BITS - indexBits,
-    wordBits: log2(config.blockSize),
-    dmTag: Math.floor(block / config.cacheBlocks),
-    dmIndex: block % config.cacheBlocks,
-  };
-}
-
-/** The DM tag stored for a block, as the hardware would hold it. */
-export function dmTagOf(block: number, cacheBlocks: number): number {
-  return Math.floor(block / cacheBlocks);
 }
 
 /** Slots as they stood before step `stepIndex` (0-based) ran. */
@@ -75,20 +39,20 @@ export function explainDirectMapped(
   config: SimulationConfig,
 ): Seg[] {
   const n = config.cacheBlocks;
-  const tag = dmTagOf(step.accessedBlock, n);
+  const block = step.accessedBlock;
   const slot = before[step.targetSlot];
   const segs: Seg[] = [
-    { text: 'index ' },
-    { text: String(step.targetSlot), kind: 'index' },
-    { text: ` → slot ${step.targetSlot}: ` },
+    { text: `${block} mod ${n} = ` },
+    { text: String(step.targetSlot), kind: 'slot' },
+    { text: ` → slot ${step.targetSlot} ` },
   ];
 
   if (step.outcome === 'HIT') {
     segs.push(
-      { text: 'stored tag ' },
-      { text: String(tag), kind: 'tag' },
+      { text: 'holds block ' },
+      { text: String(block), kind: 'block' },
       { text: ' ' },
-      { text: `= tag ${tag}`, kind: 'circle' },
+      { text: `= ${block}`, kind: 'circle' },
       { text: ' → ' },
       { text: 'HIT', kind: 'hit' },
     );
@@ -101,21 +65,20 @@ export function explainDirectMapped(
       { text: ' → ' },
       { text: 'MISS', kind: 'miss' },
       { text: ' · ', kind: 'sep' },
-      { text: `load block ${step.accessedBlock}` },
+      { text: `load block ${block}` },
     );
     return segs;
   }
 
-  const storedTag = dmTagOf(slot.block, n);
   segs.push(
-    { text: 'stored tag ' },
-    { text: String(storedTag), kind: 'tag' },
-    { text: ` (block ${slot.block}) `, kind: 'muted' },
-    { text: `≠ tag ${tag}`, kind: 'circle' },
+    { text: 'holds block ' },
+    { text: String(slot.block), kind: 'block' },
+    { text: ' ' },
+    { text: `≠ ${block}`, kind: 'circle' },
     { text: ' → ' },
     { text: 'MISS', kind: 'miss' },
     { text: ' · ', kind: 'sep' },
-    { text: `evict ${slot.block}, load ${step.accessedBlock}` },
+    { text: `evict ${slot.block}, load ${block}` },
   );
   return segs;
 }
@@ -127,23 +90,24 @@ export function explainFullyAssociative(
 ): Seg[] {
   const n = config.cacheBlocks;
   const block = step.accessedBlock;
+  const search: Seg[] = [
+    { text: `search all ${n} slots for block ` },
+    { text: String(block), kind: 'block' },
+    { text: ' → ' },
+  ];
 
   if (step.outcome === 'HIT') {
     return [
-      { text: 'compare tag ' },
-      { text: String(block), kind: 'tag' },
-      { text: ` with all ${n} slots → ` },
-      { text: `match in slot ${step.targetSlot}`, kind: 'circle' },
+      ...search,
+      { text: `found in slot ${step.targetSlot}`, kind: 'circle' },
       { text: ' → ' },
       { text: 'HIT', kind: 'hit' },
     ];
   }
 
   const segs: Seg[] = [
-    { text: 'compare tag ' },
-    { text: String(block), kind: 'tag' },
-    { text: ` with all ${n} slots → ` },
-    { text: 'no match', kind: 'circle' },
+    ...search,
+    { text: 'not found', kind: 'circle' },
     { text: ' → ' },
     { text: 'MISS', kind: 'miss' },
   ];

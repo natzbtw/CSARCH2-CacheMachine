@@ -4,7 +4,7 @@ import {
   type CacheOrg,
   type SingleSimulationTrace,
 } from '../simulation/cacheEngine';
-import { amatDerivation, dmTagOf, formatNs } from '../simulation/explain';
+import { amatDerivation, formatNs } from '../simulation/explain';
 
 interface CachePanelProps {
   title: string;
@@ -32,7 +32,6 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
       ? trace.steps[currentStep - 1]
       : null;
   const targetSlot = active ? active.targetSlot : null;
-  const n = trace.config.cacheBlocks;
 
   // Keep the active row in view inside the scrollable table
   useEffect(() => {
@@ -108,17 +107,8 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
             <tr>
               <th scope="col">Slot</th>
               <th scope="col">Valid</th>
-              {org === 'dm' ? (
-                <>
-                  <th scope="col">Tag</th>
-                  <th scope="col">Block</th>
-                </>
-              ) : (
-                <>
-                  <th scope="col">Tag (= block)</th>
-                  <th scope="col">Last used (step)</th>
-                </>
-              )}
+              <th scope="col">Block</th>
+              {org === 'fa-mru' && <th scope="col">Last used (step)</th>}
               <th scope="col">This step</th>
             </tr>
           </thead>
@@ -130,13 +120,6 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
                   ? 'row--hit'
                   : 'row--miss'
                 : '';
-              const tag =
-                slot.block === null
-                  ? '—'
-                  : org === 'dm'
-                    ? dmTagOf(slot.block, n)
-                    : slot.block;
-
               return (
                 <tr
                   key={slot.slot}
@@ -150,7 +133,7 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
                   <td>
                     <span
                       className={
-                        isTarget && org === 'dm' ? 'seg seg--index' : undefined
+                        isTarget && org === 'dm' ? 'seg seg--slot' : undefined
                       }
                     >
                       {slot.slot}
@@ -165,35 +148,33 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
                     </span>
                   </td>
                   <td>
-                    <span className={isTarget ? 'seg seg--tag' : undefined}>
-                      {tag}
+                    <span className={isTarget ? 'seg seg--block' : undefined}>
+                      {slot.block ?? '—'}
                     </span>
                   </td>
-                  <td>
-                    {org === 'dm' ? (
-                      (slot.block ?? '—')
-                    ) : (
+                  {org === 'fa-mru' && (
+                    <td>
                       <span className="event-cell">
                         {slot.lastUsedStep > 0 ? slot.lastUsedStep : '—'}
                         {isFull && slot.isMru && (
-                        <span
-                          className="tag-chip tag-chip--victim"
-                          title="Most recently used, so MRU evicts this slot on the next miss"
-                        >
-                          next victim
-                        </span>
-                      )}
-                      {slot.slot === nextFillSlot && (
-                        <span
-                          className="tag-chip"
-                          title="The next miss fills this empty slot"
-                        >
-                          next fill
-                        </span>
-                      )}
+                          <span
+                            className="tag-chip tag-chip--victim"
+                            title="Most recently used, so MRU evicts this slot on the next miss"
+                          >
+                            next victim
+                          </span>
+                        )}
+                        {slot.slot === nextFillSlot && (
+                          <span
+                            className="tag-chip"
+                            title="The next miss fills this empty slot"
+                          >
+                            next fill
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </td>
+                    </td>
+                  )}
                   <td>
                     {isTarget &&
                       (active.outcome === 'HIT' ? (
