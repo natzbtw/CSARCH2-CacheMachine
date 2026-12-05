@@ -110,7 +110,7 @@ export function SolutionStrip({
                   hit rate
                 </span>
                 <span className="worked-line__cost worked-line__cost--amat">
-                  {amatDerivation(s)}
+                  {amatDerivation(s, trace.config)}
                 </span>
               </p>
             );

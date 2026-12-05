@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   createEmptyStats,
+  getMissPenalty,
   type CacheOrg,
   type SingleSimulationTrace,
 } from '../simulation/cacheEngine';
@@ -56,6 +57,7 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
 
   const slots = active ? active.slots : trace.initialSlots;
   const stats = active ? active.stats : createEmptyStats();
+  const missPenalty = getMissPenalty(trace.config);
   const isFull = slots.every((s) => s.valid);
   const nextFillSlot = isFull ? -1 : slots.findIndex((s) => !s.valid);
 
@@ -79,7 +81,9 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
         <div className="kpi">
           <span className="kpi__label">AMAT</span>
           <span className="kpi__value num">{stats.amat.toFixed(2)} ns</span>
-          <span className="kpi__sub num">{amatDerivation(stats)}</span>
+          <span className="kpi__sub num">
+            {amatDerivation(stats, trace.config)}
+          </span>
         </div>
       </div>
 
@@ -91,6 +95,10 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
         <div>
           <dt>Miss rate</dt>
           <dd>{stats.missRate.toFixed(1)}%</dd>
+        </div>
+        <div>
+          <dt>Miss penalty</dt>
+          <dd>{formatNs(missPenalty)}</dd>
         </div>
         <div>
           <dt>Total time</dt>
@@ -108,7 +116,7 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
               <th scope="col">Slot</th>
               <th scope="col">Valid</th>
               <th scope="col">Block</th>
-              {org === 'fa-mru' && <th scope="col">Last used (step)</th>}
+              {org === 'fa-mru' && <th scope="col">Age</th>}
               <th scope="col">This step</th>
             </tr>
           </thead>
@@ -155,7 +163,7 @@ export function CachePanel({ title, org, trace, currentStep }: CachePanelProps) 
                   {org === 'fa-mru' && (
                     <td>
                       <span className="event-cell">
-                        {slot.lastUsedStep > 0 ? slot.lastUsedStep : '—'}
+                        {slot.lastUsedStep > 0 ? slot.lastUsedStep - 1 : '—'}
                         {isFull && slot.isMru && (
                           <span
                             className="tag-chip tag-chip--victim"

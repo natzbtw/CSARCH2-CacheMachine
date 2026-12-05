@@ -74,26 +74,29 @@ export function isPowerOfTwo(value: number): boolean {
 }
 
 /**
+ * Compute miss penalty (M) based on Read Policy:
+ * - Non-load-through: T_cache + (B * T_mem) + T_cache
+ * - Load-through:     T_cache + T_mem
+ */
+export function getMissPenalty(config: SimulationConfig): number {
+  const { cacheAccessTime, memoryAccessTime, blockSize, readPolicy } = config;
+  if (readPolicy === "load-through") {
+    return cacheAccessTime + memoryAccessTime;
+  }
+  return cacheAccessTime + blockSize * memoryAccessTime + cacheAccessTime;
+}
+
+/**
  * Compute single-access latency for a hit or miss based on Read Policy.
- *
- * - Hit: T_cache
- * - Miss (Non-load-through): T_cache + (blockSize * T_mem) + T_cache
- *   (check cache, fetch entire block from main memory, read word from cache)
- * - Miss (Load-through): T_cache + T_mem
- *   (check cache, forward requested word directly from main memory to CPU)
  */
 export function getAccessLatency(
   outcome: "HIT" | "MISS",
   config: SimulationConfig,
 ): number {
-  const { cacheAccessTime, memoryAccessTime, blockSize, readPolicy } = config;
   if (outcome === "HIT") {
-    return cacheAccessTime;
+    return config.cacheAccessTime;
   }
-  if (readPolicy === "load-through") {
-    return cacheAccessTime + memoryAccessTime;
-  }
-  return cacheAccessTime + blockSize * memoryAccessTime + cacheAccessTime;
+  return getMissPenalty(config);
 }
 
 export function createEmptySlots(cacheBlocks: number): CacheSlotState[] {
@@ -125,19 +128,39 @@ function cloneSlots(slots: CacheSlotState[]): CacheSlotState[] {
 function computeStats(
   hits: number,
   misses: number,
-  totalAccessTime: number,
+  config: SimulationConfig,
 ): CacheStats {
   const totalAccesses = hits + misses;
   if (totalAccesses === 0) {
     return createEmptyStats();
   }
+
+  const { cacheAccessTime, memoryAccessTime, blockSize, readPolicy } = config;
+  const hitFraction = hits / totalAccesses;
+  const missPenalty = getMissPenalty(config);
+
+  // Average Memory Access Time: T_avg = h * C + (1 - h) * M
+  const amat = hitFraction * cacheAccessTime + (1 - hitFraction) * missPenalty;
+
+  // Total Memory Access Time (block-word formula from CSARCH2 lecture slides):
+  // - Non-load-through: hits * B * C + misses * B * (T_mem + C) + misses * C
+  // - Load-through:     hits * B * C + misses * B * T_mem + misses * C
+  const totalAccessTime =
+    readPolicy === "load-through"
+      ? hits * blockSize * cacheAccessTime +
+        misses * blockSize * memoryAccessTime +
+        misses * cacheAccessTime
+      : hits * blockSize * cacheAccessTime +
+        misses * blockSize * (memoryAccessTime + cacheAccessTime) +
+        misses * cacheAccessTime;
+
   return {
     totalAccesses,
     hits,
     misses,
-    hitRate: (hits / totalAccesses) * 100,
+    hitRate: hitFraction * 100,
     missRate: (misses / totalAccesses) * 100,
-    amat: totalAccessTime / totalAccesses,
+    amat,
     totalAccessTime,
   };
 }
@@ -156,7 +179,6 @@ export function simulateDirectMapped(
 
   let hits = 0;
   let misses = 0;
-  let totalAccessTime = 0;
 
   for (let i = 0; i < sequence.length; i++) {
     const stepNum = i + 1;
@@ -183,8 +205,7 @@ export function simulateDirectMapped(
     }
 
     const accessTime = getAccessLatency(outcome, config);
-    totalAccessTime += accessTime;
-    const stats = computeStats(hits, misses, totalAccessTime);
+    const stats = computeStats(hits, misses, config);
 
     steps.push({
       step: stepNum,
@@ -203,7 +224,7 @@ export function simulateDirectMapped(
     config,
     initialSlots,
     steps,
-    finalStats: computeStats(hits, misses, totalAccessTime),
+    finalStats: computeStats(hits, misses, config),
   };
 }
 
@@ -222,7 +243,6 @@ export function simulateFullyAssociativeMru(
 
   let hits = 0;
   let misses = 0;
-  let totalAccessTime = 0;
 
   for (let i = 0; i < sequence.length; i++) {
     const stepNum = i + 1;
@@ -271,8 +291,7 @@ export function simulateFullyAssociativeMru(
     }
 
     const accessTime = getAccessLatency(outcome, config);
-    totalAccessTime += accessTime;
-    const stats = computeStats(hits, misses, totalAccessTime);
+    const stats = computeStats(hits, misses, config);
 
     steps.push({
       step: stepNum,
@@ -291,7 +310,7 @@ export function simulateFullyAssociativeMru(
     config,
     initialSlots,
     steps,
-    finalStats: computeStats(hits, misses, totalAccessTime),
+    finalStats: computeStats(hits, misses, config),
   };
 }
 
@@ -338,7 +357,7 @@ export function buildPlainTextLog(
   const lines: string[] = [
     "Cache Memory Simulator - Direct Mapped vs. Fully Associative + MRU",
     `Parameters: Block Size = ${config.blockSize} words | Cache Blocks (n) = ${config.cacheBlocks} | Main Memory = ${MAIN_MEMORY_BLOCKS} blocks | Read Policy = ${config.readPolicy}`,
-    `Timing: Cache Access = ${config.cacheAccessTime} ns | Memory Access = ${config.memoryAccessTime} ns`,
+    `Timing: Cache Access = ${config.cacheAccessTime} ns | Memory Access = ${config.memoryAccessTime} ns | Miss Penalty = ${getMissPenalty(config)} ns`,
     `Showing steps 1..${upToStep} of ${result.sequence.length}`,
     "-".repeat(86),
   ];

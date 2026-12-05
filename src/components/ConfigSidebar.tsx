@@ -1,4 +1,5 @@
 import {
+  getMissPenalty,
   MAIN_MEMORY_BLOCKS,
   type ReadPolicy,
   type SimulationConfig,
@@ -185,18 +186,31 @@ export function ConfigSidebar({
             </div>
           </div>
           <p className="timing-note">
-            Hit = T<sub>c</sub>. Miss ={' '}
+            Hit = T<sub>c</sub>. Miss penalty ={' '}
+            <strong>{getMissPenalty(config)} ns</strong> (
             {config.readPolicy === 'load-through' ? (
               <>
-                T<sub>c</sub> + T<sub>m</sub>: the requested word is forwarded
-                straight from memory.
+                T<sub>c</sub> + T<sub>m</sub>: requested word forwarded straight
+                from memory
               </>
             ) : (
               <>
-                T<sub>c</sub> + B × T<sub>m</sub> + T<sub>c</sub>: the whole
-                block of B = {config.blockSize} words loads before the read.
+                T<sub>c</sub> + B × T<sub>m</sub> + T<sub>c</sub>: whole block
+                of B = {config.blockSize} words loads before read
               </>
             )}
+            ). Total ={' '}
+            {config.readPolicy === 'load-through' ? (
+              <>
+                H·B·T<sub>c</sub> + M·B·T<sub>m</sub> + M·T<sub>c</sub>
+              </>
+            ) : (
+              <>
+                H·B·T<sub>c</sub> + M·B·(T<sub>m</sub> + T<sub>c</sub>) + M·T
+                <sub>c</sub>
+              </>
+            )}
+            .
           </p>
         </details>
       </section>

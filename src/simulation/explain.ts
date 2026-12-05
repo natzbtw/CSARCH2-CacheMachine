@@ -3,11 +3,12 @@
  * where each block maps and the one-line reason each organization
  * hit or missed. Pure functions over engine data.
  */
-import type {
-  CacheSlotState,
-  CacheStats,
-  SimulationConfig,
-  StepResult,
+import {
+  getMissPenalty,
+  type CacheSlotState,
+  type CacheStats,
+  type SimulationConfig,
+  type StepResult,
 } from './cacheEngine';
 
 export type SegKind =
@@ -127,7 +128,7 @@ export function explainFullyAssociative(
     { text: `slot ${step.targetSlot} (block ${victim.block})`, kind: 'circle' },
     { text: ' · ', kind: 'sep' },
     {
-      text: `last used at step ${victim.lastUsedStep}, the latest of all slots`,
+      text: `age ${victim.lastUsedStep - 1}, the highest of all slots`,
     },
   );
   return segs;
@@ -146,10 +147,17 @@ export function costFormula(
   return `${tc} + ${blockSize}×${tm} + ${tc} = ${tc + blockSize * tm + tc} ns`;
 }
 
-/** AMAT as its own derivation, e.g. "Σ 2754 ns ÷ 17 = 162.00 ns". */
-export function amatDerivation(stats: CacheStats): string {
-  if (stats.totalAccesses === 0) return 'Σ 0 ns ÷ 0 accesses';
-  return `Σ ${formatNs(stats.totalAccessTime)} ÷ ${stats.totalAccesses} = ${stats.amat.toFixed(2)} ns`;
+/** AMAT as its own derivation: h×C + (1 - h)×M = T_avg. */
+export function amatDerivation(
+  stats: CacheStats,
+  config: SimulationConfig,
+): string {
+  const c = config.cacheAccessTime;
+  const m = getMissPenalty(config);
+  if (stats.totalAccesses === 0) return `h×${c} + (1−h)×${m} ns`;
+  const h = stats.hits / stats.totalAccesses;
+  const missFrac = stats.misses / stats.totalAccesses;
+  return `${h.toFixed(2)}×${c} + ${missFrac.toFixed(2)}×${m} = ${stats.amat.toFixed(2)} ns`;
 }
 
 export function formatNs(value: number): string {
