@@ -13,11 +13,12 @@ This is a web-based cache memory simulator. It runs the same access sequence on 
 All results in this document use block size 16 words, 16 cache blocks and 1024 main memory blocks.
 
 **Run it:** <https://csarch2-cachemachine.vercel.app/>
+
 **Demo video:** [YouTube link]
 
 ## 2. System Specifications
 
-### Parameters
+### 2.1. Parameters
 
 | Parameter | Value |
 |---|---|
@@ -31,7 +32,7 @@ All results in this document use block size 16 words, 16 cache blocks and 1024 m
 
 The block size and the number of cache blocks are chosen from dropdown lists that only offer powers of 2, so invalid values cannot be entered.
 
-### Cache logic
+### 2.2. Cache logic
 
 **Direct Mapped**
 - Each block goes to one fixed slot: slot = block number modulo n.
@@ -45,7 +46,7 @@ The block size and the number of cache blocks are chosen from dropdown lists tha
 
 Tags are stored as block numbers, not full addresses.
 
-### Timing formulas
+### 2.3. Timing formulas
 
 B is the block size in words, C is the cache access time (1 ns) and M is the memory access time (10 ns per word).
 
@@ -87,7 +88,7 @@ For n = 16, the sequential test has 64 accesses and the mid-repeat test has 160.
 
 Hits and misses are the same under both read policies. Only the timing changes.
 
-### Non-load-through 
+### 4.1. Non-load-through 
 
 | Test | Metric | Direct Mapped | Fully Associative |
 |---|---|---|---|
@@ -104,7 +105,7 @@ Hits and misses are the same under both read policies. Only the timing changes.
 | | Average memory access time | 159.48 ns | 154.45 ns |
 | | Total access time | 11,167 ns | 10,845 ns |
 
-### Load-through
+### 4.2. Load-through
 
 | Test | Metric | Direct Mapped | Fully Associative |
 |---|---|---|---|
@@ -121,7 +122,7 @@ Hits and misses are the same under both read policies. Only the timing changes.
 | | Average memory access time | 10.84 ns | 10.53 ns |
 | | Total access time | 10,159 ns | 9,869 ns |
 
-### Random test: runs vary
+### 4.3. Random test: runs vary
 
 The random numbers above come from one run, which used this exact sequence of 64 blocks (both read policies used the same sequence):
 
@@ -133,25 +134,25 @@ Seven blocks appear twice (184, 46, 688, 916, 598, 543 and 678). The Direct Mapp
 
 ## 6. Analysis
 
-### Sequential test
+### 6.1. Sequential test
 
 - [will fill it up]
 
   
-### Mid-repeat test
+### 6.2. Mid-repeat test
 
 - [will fill it up]
 
-### Random test
+### 6.3. Random test
 
 - [will fill it up]
 
   
-### Read policy
+### 6.4. Read policy
 
 - [will fill it up]
 
-### Comparison [will fill it up]
+### 6.5. Comparison [will fill it up]
 
 | Sequence Type | Performed Best |
 |---|---|
@@ -171,7 +172,7 @@ Seven blocks appear twice (184, 46, 688, 916, 598, 543 and 678). The Direct Mapp
 
 All screenshots use block size 16 and 16 cache blocks unless stated. 
 
-### Inputs
+### 8.1. Inputs
 
 | Screenshot | What it shows |
 |---|---|
@@ -179,7 +180,7 @@ All screenshots use block size 16 and 16 cache blocks unless stated.
 | [to put] | Dropdowns that only offer powers of 2, with the specified minimums |
 | [to put] | Edge case: block size 2 and 4 cache blocks, sequential test |
 
-### Test cases, non-load-through
+### 8.2. Test cases, non-load-through
 
 | Screenshot | What it shows |
 |---|---|
@@ -187,7 +188,7 @@ All screenshots use block size 16 and 16 cache blocks unless stated.
 | [to put] | Mid-repeat test: final snapshot of both caches and the statistics |
 | [to put] | Random test: final snapshot of both caches and the statistics |
 
-### Test cases, load-through
+### 8.3. Test cases, load-through
 
 | Screenshot | What it shows |
 |---|---|
@@ -195,7 +196,7 @@ All screenshots use block size 16 and 16 cache blocks unless stated.
 | [to put] | Mid-repeat test: statistics |
 | [to put] | Random test: statistics |
 
-### Features
+### 8.4. Features
 
 | Screenshot | What it shows |
 |---|---|
